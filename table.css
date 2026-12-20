@@ -12,7 +12,10 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: radial-gradient(ellipse at top, #163529, var(--page) 65%); color: var(--cream); min-block-size: 100vh; }
 .shell { width: min(100% - 1.5rem, 55rem); margin: auto; padding-block: 1.25rem 2rem; }
-.masthead { display: flex; align-items: center; gap: 1rem; margin-block-end: 1rem; }
+.jpl-return { display: inline-flex; align-items: center; min-height: 44px; margin-inline-start: auto; padding: .35rem .8rem; color: var(--gold); border: 1px solid var(--line); border-radius: .65rem; text-underline-offset: .2em; }
+.jpl-return:hover { border-color: var(--gold); }
+@media (max-width: 420px) { .jpl-return { margin-inline-start: 0; } }
+.masthead { flex-wrap: wrap; display: flex; align-items: center; gap: 1rem; margin-block-end: 1rem; }
 .crest, .avatar { display: grid; place-items: center; border: 1px solid var(--gold); border-radius: 50%; flex: none; }
 .crest { width: 3.25rem; height: 3.25rem; color: var(--gold); font-weight: 900; }
 .eyebrow { margin: 0; color: var(--gold); font-size: .75rem; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; }
