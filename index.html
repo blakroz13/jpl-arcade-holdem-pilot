@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>JPL Heads-Up Poker</title>
+  <link rel="stylesheet" href="table.css">
+  <link rel="stylesheet" href="studio-branding/studio-splash.css">
+  <script type="module" src="table.mjs"></script>
+  <script type="module" src="studio-branding/entry.mjs"></script>
+</head>
+<body>
+  <svg class="card-art" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
+    <defs>
+      <symbol id="court-J" viewBox="0 0 36 36">
+        <path fill="currentColor" d="M7 32c1-6 5-10 11-10s10 4 11 10H7Z"/>
+        <path fill="none" stroke="currentColor" stroke-width="2" d="M12 15h12v3a6 6 0 0 1-12 0v-3Z"/>
+        <path fill="currentColor" d="M9 15c1-6 6-9 12-7l6 4-4 3H9Z"/>
+        <path fill="none" stroke="currentColor" stroke-width="2" d="m21 10 4-7 4 1-5 8"/>
+      </symbol>
+      <symbol id="court-Q" viewBox="0 0 36 36">
+        <path fill="currentColor" d="M6 32c2-5 6-9 12-9s10 4 12 9H6Z"/>
+        <path fill="none" stroke="currentColor" stroke-width="2" d="M11 15h14v3a7 7 0 0 1-14 0v-3Z"/>
+        <path fill="currentColor" d="m9 8 5 3 4-7 4 7 5-3-2 7H11L9 8Z"/>
+        <circle cx="18" cy="27" r="1.6" fill="#fff9ea"/>
+      </symbol>
+      <symbol id="court-K" viewBox="0 0 36 36">
+        <path fill="currentColor" d="M5 33c2-6 7-10 13-10s11 4 13 10H5Z"/>
+        <path fill="none" stroke="currentColor" stroke-width="2" d="M11 15h14v3l-3 5-4 2-4-2-3-5v-3Z"/>
+        <path fill="currentColor" d="m8 6 6 4 4-6 4 6 6-4-3 9H11L8 6Z"/>
+        <path fill="none" stroke="#fff9ea" stroke-width="1.5" d="m14 26 8 6m0-6-8 6"/>
+      </symbol>
+    </defs>
+  </svg>
+  <main class="shell" tabindex="-1">
+    <header class="masthead">
+      <span class="crest" aria-label="JPL">JPL</span>
+      <div><p class="eyebrow">JPL Arcade</p><h1 id="title">Heads-Up Poker</h1></div>
+    </header>
+    <section id="setup" class="setup" aria-label="Match setup">
+      <p>Play No Limit Texas Hold’em against a computer opponent. Each seat starts with 40,000 chips.</p>
+      <div class="opponent-choice">
+        <label for="human-player">Play as</label>
+        <div class="identity-choice"><span id="human-picker-avatar" class="avatar" aria-hidden="true">G</span><select id="human-player" aria-describedby="identity-note"><option value="">Guest</option></select></div>
+      </div>
+      <p id="identity-note" class="summary">Your selection only labels your seat for this match. You can face the computer version of the same player.</p>
+      <section id="saved-match" class="saved-match" hidden aria-labelledby="saved-heading">
+        <h2 id="saved-heading">Saved match</h2>
+        <p id="saved-summary"></p>
+        <div class="actions">
+          <button id="resume-match" type="button" class="primary">Resume match</button>
+          <button id="abandon-match" type="button">Abandon match</button>
+          <button id="retire-incompatible" type="button" hidden>Set aside incompatible save</button>
+        </div>
+      </section>
+      <div class="picker-actions">
+        <div class="actions"><button id="random-opponent" type="button">Random opponent</button><button id="start" class="primary" type="button" disabled>Start match</button><button id="open-statistics" type="button" hidden>Personal statistics</button><button id="opponent-statistics" type="button" hidden>Selected opponent record</button></div>
+        <p id="opponent-confirmation" class="summary" role="status">Choose a player or select a random opponent.</p>
+      </div>
+      <fieldset class="opponent-fieldset"><legend>Choose your opponent</legend><div id="opponent-options" class="opponent-grid"></div></fieldset>
+    </section>
+    <section id="game" hidden aria-label="Poker table">
+      <div class="match-bar">
+        <strong id="hand"></strong><span id="blinds"></span><span id="progress"></span>
+        <span>Authentic</span>
+      </div>
+      <div class="table" id="felt">
+        <div id="fireworks" class="fireworks" aria-hidden="true"></div>
+        <section class="seat opponent" aria-label="Computer seat">
+          <span id="opponent-avatar" class="avatar" aria-hidden="true">C</span>
+          <div class="identity"><strong id="opponent-name">Computer</strong> <span id="dealer1" class="dealer" hidden>Dealer</span><span class="stack" id="stack1"></span></div>
+          <div class="cards" id="cards1" aria-label="Computer cards"></div>
+          <span class="committed" id="commit1"></span>
+        </section>
+        <section class="middle" aria-label="Board and pot">
+          <div class="pot"><span>Pot</span> <strong id="pot">0</strong></div>
+          <div class="cards board" id="board" aria-label="Community cards"></div>
+          <p id="status" class="status" role="status" tabindex="-1"></p>
+        </section>
+        <section class="seat human" aria-label="Your seat">
+          <span id="human-avatar" class="avatar" aria-hidden="true">G</span>
+          <div class="identity"><strong id="human-name">You · Guest</strong> <span id="dealer0" class="dealer" hidden>Dealer</span><span class="stack"><span id="lore-chips" class="chip-pile" aria-hidden="true"><i></i><i></i><i></i></span> <span id="stack0"></span></span></div>
+          <div class="cards" id="cards0" aria-label="Your cards"></div>
+          <span class="committed" id="commit0"></span>
+        </section>
+      </div>
+      <section class="controls" aria-label="Betting controls">
+        <p id="legal-summary" class="summary"></p>
+        <div class="actions" id="actions">
+          <button type="button" data-action="fold">Fold</button>
+          <button type="button" data-action="check">Check</button>
+          <button type="button" data-action="call">Call</button>
+          <button type="button" data-action="all-in" class="danger">All-in</button>
+          <button type="button" id="next" hidden>Next hand</button>
+          <button type="button" id="pause-match" hidden>Back to setup</button>
+        </div>
+        <form id="sizing" novalidate>
+          <div class="quick" aria-label="Quick sizing">
+            <button type="button" data-fraction="0">Minimum</button>
+            <button type="button" data-fraction="0.3333333333333333">⅓ pot</button>
+            <button type="button" data-fraction="0.5">½ pot</button>
+            <button type="button" data-fraction="0.75">¾ pot</button>
+            <button type="button" data-fraction="1">Pot</button>
+          </div>
+          <div class="custom">
+            <label for="amount" id="amount-label">Bet to</label>
+            <input id="amount" type="number" step="1" inputmode="numeric" required aria-describedby="legal-summary feedback">
+            <button type="submit" id="wager" class="primary">Bet</button>
+            <span id="contribution" class="summary"></span>
+          </div>
+        </form>
+        <p id="feedback" class="feedback" role="alert"></p>
+      </section>
+      <section id="result" class="result" hidden aria-labelledby="winner">
+        <h2 id="winner" tabindex="-1"></h2>
+        <div class="result-portraits" aria-hidden="true"><span id="result-human-avatar" class="avatar"></span><span id="result-opponent-avatar" class="avatar"></span></div>
+        <p id="match-summary"></p>
+        <p id="result-record" hidden></p>
+        <p id="result-net-chips" hidden></p>
+        <p id="result-milestone" hidden></p>
+        <div class="actions"><button id="rematch" type="button" class="primary">Rematch</button><button id="reset" type="button">Choose opponent</button><button id="result-statistics" type="button" hidden>Personal statistics</button></div>
+      </section>
+      <details class="audio-settings">
+        <summary>Sound settings</summary>
+        <div class="commentary-controls audio-controls">
+          <label><input id="chip-sounds" type="checkbox" checked> Chip sounds</label>
+          <label><input id="sound-muted" type="checkbox"> Mute audio</label>
+          <label for="sound-volume">Volume</label>
+          <input id="sound-volume" type="range" min="0" max="100" value="50">
+          <output id="volume-value" for="sound-volume">50%</output>
+        </div>
+      </details>
+      <aside id="lore-effect" class="lore-effect" hidden aria-label="Signature event">
+        <span id="lore-avatar" class="avatar" aria-hidden="true"></span>
+        <span id="lore-message" role="status"></span>
+        <button id="lore-skip" type="button"></button>
+      </aside>
+      <section class="commentary" aria-label="Table commentary">
+        <details>
+          <summary id="commentary-settings">Commentary settings</summary>
+          <div class="commentary-controls">
+            <label>Mode <select id="commentary-mode"><option>Professional</option><option>Friendly</option><option selected>Pub Poker</option><option>No Mercy</option></select></label>
+            <label>Frequency <select id="commentary-frequency"><option value="low">Low</option><option value="normal" selected>Normal</option><option value="high">High</option></select></label>
+            <label><input id="commentary-filter" type="checkbox" checked> Filter profanity</label>
+            <label><input id="commentary-mute" type="checkbox"> Mute</label>
+            <label><input id="commentary-idle" type="checkbox"> Idle conversation</label>
+            <span id="lore-settings" hidden>
+              <label><input id="lore-enabled" type="checkbox" checked> Special Lore events</label>
+              <label><input id="lore-extended" type="checkbox" checked> Extended opponent delays</label>
+            </span>
+          </div>
+        </details>
+        <div id="commentary-line" class="commentary-line" hidden>
+          <span id="commentary-avatar" class="avatar" aria-hidden="true"></span>
+          <div aria-live="polite"><strong id="commentary-speaker"></strong><p id="commentary-text"></p></div>
+          <button id="commentary-dismiss" type="button" hidden>Dismiss</button>
+        </div>
+        <details id="commentary-history" hidden><summary>Recent commentary</summary><ol id="commentary-list"></ol></details>
+      </section>
+    </section>
+    <section id="arcade-storage" class="arcade-storage" hidden aria-label="Arcade local data">
+      <p id="storage-message" role="status"></p>
+      <button id="reload-save" type="button" hidden>Reload latest save</button>
+      <details><summary>Reset local Arcade data</summary>
+        <p>This removes the saved match, preferences, recovery copies and match receipts for this Arcade on this origin.</p>
+        <label>Type RESET <input id="reset-confirmation" autocomplete="off"></label>
+        <button id="reset-storage" type="button">Clear Arcade data</button>
+      </details>
+    </section>
+  </main>
+  <dialog id="statistics-dialog" aria-labelledby="statistics-heading">
+    <div class="statistics-header">
+      <h2 id="statistics-heading">Personal statistics</h2>
+      <button id="statistics-close" type="button" autofocus>Close</button>
+    </div>
+    <p class="summary">Local Arcade records for this browser profile and origin. The identity label is a personalisation choice. These results do not contribute to official JPL records.</p>
+    <p id="statistics-notice" role="status"></p>
+    <div class="statistics-filters">
+      <label>Local records for <select id="statistics-identity"></select></label>
+      <label>Opponent <select id="statistics-opponent"></select></label>
+    </div>
+    <div id="statistics-content" hidden>
+      <nav class="statistics-filters" aria-label="Jump to statistics section">
+        <button type="button" data-records-jump="head-to-head-heading">Head-to-head</button>
+        <button type="button" data-records-jump="history-heading">Match history</button>
+      </nav>
+      <section aria-labelledby="overall-heading"><h3 id="overall-heading">Overall record</h3><div id="statistics-overall"></div></section>
+      <section aria-labelledby="head-to-head-heading">
+        <div class="statistics-filters"><h3 id="head-to-head-heading" tabindex="-1">Head-to-head</h3><label>Sort by
+          <select id="statistics-sort"><option value="name">Opponent name</option><option value="completed">Matches played</option><option value="wins">Wins</option><option value="losses">Losses</option><option value="winRate">Win percentage</option><option value="recent">Most recent match</option><option value="netChips">Net chips</option></select>
+        </label></div>
+        <div id="statistics-matches"></div>
+      </section>
+      <section aria-labelledby="history-heading">
+        <div class="statistics-filters"><h3 id="history-heading" tabindex="-1">Match history</h3><label>Show
+          <select id="history-filter"><option value="all">All matches</option><option value="completed">Completed</option><option value="abandoned">Abandoned</option></select>
+        </label></div>
+        <ol id="history-items"></ol>
+        <div class="actions"><button id="history-previous" type="button">Previous</button><span id="history-page" role="status"></span><button id="history-next" type="button">Next</button></div>
+      </section>
+    </div>
+  </dialog>
+</body>
+</html>
