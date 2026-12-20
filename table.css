@@ -21,6 +21,7 @@ body { margin: 0; background: radial-gradient(ellipse at top, #163529, var(--pag
 .eyebrow { margin: 0; color: var(--gold); font-size: .75rem; letter-spacing: .16em; text-transform: uppercase; font-weight: 700; }
 h1, h2 { margin: 0; line-height: 1.1; }
 h1 { font-family: Georgia, serif; font-size: clamp(1.65rem, 5vw, 2.75rem); }
+.release-footer { margin: 1.25rem 0 .25rem; color: var(--muted); font-size: .8rem; text-align: center; }
 .match-bar, .controls, .setup, .result { background: var(--panel); border: 1px solid var(--line); border-radius: .9rem; padding: .8rem 1rem; }
 .setup p, .result p { line-height: 1.55; }
 .opponent-choice { display: grid; gap: .35rem; max-width: 18rem; margin-block: .85rem; }
