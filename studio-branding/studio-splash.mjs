@@ -1,83 +1,61 @@
-const launched = new WeakSet          ();
-const loadBudgetMs = 1_000;
-const maximumMs = 3_000;
+const presentationMs = 2_000
+const fadeMs = 140
 
-/** Call once from the document entry point, alongside application startup. */
-export function launchStudioSplash({ imageUrl, durationMs = 2_000, focusTarget }                     )       {
-  if (launched.has(document)) return;
-  launched.add(document);
-  const [navigation] = performance.getEntriesByType('navigation')                                 ;
-  if (navigation?.type === 'reload' || navigation?.type === 'back_forward' || document.hidden) return;
+export function launchStudioSplash({ showBranding }) {
+  const splash = document.querySelector('.ems-splash')
+  const game = document.querySelector('main')
+  if (!splash || !game) return
 
-  let asset     ;
-  try {
-    asset = new URL(imageUrl, document.baseURI);
-  } catch {
-    return;
+  const skip = splash.querySelector('button')
+  const artwork = splash.querySelector('img')
+  const motion = matchMedia('(prefers-reduced-motion: reduce)')
+  const events = new AbortController()
+  let delay, skipped = !showBranding
+
+  function finish() {
+    clearTimeout(delay)
+    events.abort()
+    splash.remove()
+    game.inert = false
+    if (showBranding && !document.hidden) game.focus({ preventScroll: true })
   }
-  if (asset.origin !== location.origin || !['https:', 'http:'].includes(asset.protocol)) return;
 
-  const dialog = document.createElement('dialog');
-  if (typeof dialog.showModal !== 'function') return;
-  dialog.className = 'ems-splash';
-  dialog.setAttribute('aria-label', 'Edinburgh Manor Studios');
-
-  const image = document.createElement('img');
-  image.alt = '';
-  image.width = 1280;
-  image.height = 720;
-  const skip = document.createElement('button');
-  skip.type = 'button';
-  skip.textContent = 'Skip studio splash';
-  skip.autofocus = true;
-  dialog.append(image, skip);
-
-  const started = performance.now();
-  const targetDuration = Number.isFinite(durationMs) ? Math.min(maximumMs, Math.max(0, durationMs)) : 2_000;
-  if (targetDuration === 0) return;
-
-  const events = new AbortController();
-  const { signal } = events;
-  let timer = window.setTimeout(() => dismiss(false), loadBudgetMs);
-
-  function dismiss(restoreFocus = true) {
-    if (signal.aborted) return;
-    window.clearTimeout(timer);
-    events.abort();
-    if (!dialog.open) {
-      dialog.remove();
-      return;
+  function reveal() {
+    if (splash.dataset.ready !== 'true' || !game.hidden) return
+    clearTimeout(delay)
+    const fade = !skipped && !motion.matches && !document.hidden
+    const remaining = skipped ? 0 : presentationMs - (fade ? fadeMs : 0) - performance.now()
+    if (remaining > 0) {
+      delay = setTimeout(reveal, remaining)
+      return
     }
-    dialog.close();
-    dialog.remove();
-    if (restoreFocus && !document.hidden) focusTarget?.()?.focus({ preventScroll: true });
+
+    game.hidden = false
+    if (!fade) {
+      finish()
+      return
+    }
+    splash.classList.add('ems-splash-leaving')
+    splash.addEventListener('transitionend', finish, { once: true, signal: events.signal })
+    delay = setTimeout(finish, fadeMs + 20)
   }
 
-  skip.addEventListener('click', () => dismiss(), { signal });
-  dialog.addEventListener('cancel', event => {
-    event.preventDefault();
-    dismiss();
-  }, { signal });
+  function skipPresentation() {
+    skipped = true
+    skip.disabled = true
+    reveal()
+  }
+
+  skip.disabled = !showBranding
+  skip.addEventListener('click', skipPresentation, { signal: events.signal })
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape') skipPresentation()
+  }, { signal: events.signal })
   document.addEventListener('visibilitychange', () => {
-    if (document.hidden) dismiss(false);
-  }, { signal });
-  window.addEventListener('pagehide', () => dismiss(false), { signal });
-
-  image.src = asset.href;
-  void image.decode().then(() => {
-    const elapsed = performance.now() - started;
-    if (signal.aborted || document.hidden || elapsed >= loadBudgetMs) {
-      dismiss(false);
-      return;
-    }
-    window.clearTimeout(timer);
-    document.body.append(dialog);
-    try {
-      dialog.showModal();
-    } catch {
-      dismiss(false);
-      return;
-    }
-    timer = window.setTimeout(() => dismiss(), Math.min(targetDuration, maximumMs - (performance.now() - started)));
-  }, () => dismiss(false));
+    if (document.hidden) skipPresentation()
+  }, { signal: events.signal })
+  artwork.addEventListener('error', skipPresentation, { once: true, signal: events.signal })
+  splash.addEventListener('arcade-ready', reveal, { once: true, signal: events.signal })
+  if (artwork.complete && !artwork.naturalWidth) skipPresentation()
+  reveal()
 }

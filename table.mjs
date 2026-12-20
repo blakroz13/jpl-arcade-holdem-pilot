@@ -536,3 +536,10 @@ sizing.addEventListener('submit', event => {
   }
   session.submit(revision, { type: current.legal.actions.includes('raise') ? 'raise' : 'bet', to: amount.valueAsNumber })
 })
+
+void loaded.then(() => {
+  const splash = find('arcade-startup')
+  if (!splash) return
+  splash.dataset.ready = 'true'
+  splash.dispatchEvent(new Event('arcade-ready'))
+})

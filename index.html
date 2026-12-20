@@ -12,6 +12,16 @@
   <script defer src="release.js"></script>
 </head>
 <body>
+  <dialog id="arcade-startup" class="ems-splash" open aria-modal="true" aria-label="Edinburgh Manor Studios">
+    <div class="ems-splash-art">
+      <img src="studio-branding/ems-splash-static.webp" alt="Edinburgh Manor Studios" width="1280" height="720" fetchpriority="high">
+      <button type="button" disabled>Skip studio splash</button>
+    </div>
+    <div class="ems-splash-recovery">
+      <p>Heads-Up Poker is taking longer than expected to load.</p>
+      <a href="">Try again</a>
+    </div>
+  </dialog>
   <svg class="card-art" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
     <defs>
       <symbol id="court-J" viewBox="0 0 36 36">
@@ -34,7 +44,7 @@
       </symbol>
     </defs>
   </svg>
-  <main class="shell" tabindex="-1">
+  <main class="shell" tabindex="-1" hidden inert>
     <header class="masthead">
       <span class="crest" aria-label="JPL">JPL</span>
       <div><p class="eyebrow">JPL Arcade</p><h1 id="title">Heads-Up Poker</h1></div>
