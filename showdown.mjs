@@ -21,7 +21,7 @@ export function showdownResult(view) {
   const { winners, awards, pot } = view.result
   const hands = winners.map(seat => ({
     seat, award: awards[seat],
-    ...describeBestFive(view.tabled.find(hand => hand.seat === seat).cards, view.board)
+    ...describeBestFive(view.tabled.find(hand => hand.seat === seat).cards, view.board, view.variant)
   }))
   const details = hands.map(({ seat, award, name, description }) => {
     const hand = description.startsWith(name) ? description : `${name} (${description})`

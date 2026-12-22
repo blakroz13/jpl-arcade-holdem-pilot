@@ -1,4 +1,5 @@
 import { profiles, validateProfile } from './opponent-profiles.mjs'
+import { defaultVariant, variantFor } from './variants.mjs'
 import { historicalSpeedbumps, publicPlayers, rosterVersion } from './public-roster.mjs'
 
 const mappings = {
@@ -23,12 +24,17 @@ const identities = Object.values(roster)
 if (identities.length !== publicPlayers.length || Object.keys(mappings).some(id => !roster[id])) {
   throw new Error('Arcade roster contains duplicate or unmatched player IDs')
 }
+const minimumDefenceByArchetype = {
+  'loose-caller': 1, 'draw-chaser': .97, 'ace-pair-caller': .97,
+  disciplined: .25, steady: .32, selective: .47, calculated: .50,
+  pressure: .65, overbet: .59, 'short-stack': .57, 'ten-five': .46, 'six-nine': .44
+}
 const strategy = Object.freeze(Object.fromEntries(identities.map(({ id, name }) => {
   const [archetype, description, status = 'approved'] = mappings[id] ??
     ['selective', 'Balanced setup for local playtesting.', 'provisional']
   const base = profiles.find(profile => profile.id === archetype)
-  const profile = validateProfile({ ...base, id: 'player-' + id, label: name })
-  return [id, Object.freeze({ archetype, description, status, version: 1, profile })]
+  const profile = validateProfile({ ...base, minimumDefence: minimumDefenceByArchetype[archetype], id: 'player-' + id, label: name })
+  return [id, Object.freeze({ archetype, description, status, version: 3, profile })]
 })))
 
 const historicalOpponents = Object.freeze(identities.map(player => Object.freeze({
@@ -52,15 +58,15 @@ export function randomOpponent(random = Math.random) {
 
 export const guest = Object.freeze({ id: null, name: 'Guest', nickname: null, avatar: null })
 
-export function snapshotMatch(opponentId, humanId = '', proposed) {
-  return makeSnapshot(opponentFor(opponentId), humanId, proposed, false)
+export function snapshotMatch(opponentId, humanId = '', proposed, variant = defaultVariant) {
+  return makeSnapshot(opponentFor(opponentId), humanId, proposed, false, variant)
 }
 
-export function restoreMatchIdentity(opponentId, humanId, proposed) {
-  return makeSnapshot(historicalOpponentFor(opponentId), humanId, proposed, true)
+export function restoreMatchIdentity(opponentId, humanId, proposed, variant = defaultVariant) {
+  return makeSnapshot(historicalOpponentFor(opponentId), humanId, proposed, true, variant)
 }
 
-function makeSnapshot(opponent, humanId, proposed, restoring) {
+function makeSnapshot(opponent, humanId, proposed, restoring, variant) {
   const human = humanId ? roster[humanId] : guest
   if (!opponent || !human?.name || (!restoring && human.id && !human.enabled)) {
     throw new RangeError('Choose a verified syndicate opponent and a member identity or Guest')
@@ -69,7 +75,7 @@ function makeSnapshot(opponent, humanId, proposed, restoring) {
   if (profile.id !== opponent.profile.id || profile.label !== opponent.profile.label) {
     throw new RangeError('Profile does not belong to the selected opponent')
   }
-  return Object.freeze({ rosterVersion, difficulty: 'Authentic', human, opponent, profile })
+  return Object.freeze({ rosterVersion, difficulty: 'Authentic', human, opponent, profile, variant: variantFor(variant).id })
 }
 
 export function initials(name) {

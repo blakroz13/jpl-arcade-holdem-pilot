@@ -51,7 +51,12 @@
       <a class="jpl-return" href="https://blakroz13.github.io/jpl-poker/arcade/">Back to JPL Arcade</a>
     </header>
     <section id="setup" class="setup" aria-label="Match setup">
-      <p>Play No Limit Texas Hold’em against a computer opponent. Each seat starts with 40,000 chips.</p>
+      <p>Play heads-up poker against a computer opponent. Each seat starts with 40,000 chips.</p>
+      <label for="poker-variant">Poker variant</label>
+      <select id="poker-variant">
+        <option value="holdem">No Limit Texas Hold’em · 2 hole cards</option>
+        <option value="omaha">No Limit Omaha · 4 hole cards</option>
+      </select>
       <div class="opponent-choice">
         <label for="human-player">Play as</label>
         <div class="identity-choice"><span id="human-picker-avatar" class="avatar" aria-hidden="true">G</span><select id="human-player" aria-describedby="identity-note"><option value="">Guest</option></select></div>
@@ -73,6 +78,7 @@
       <fieldset class="opponent-fieldset"><legend>Choose your opponent</legend><div id="opponent-options" class="opponent-grid"></div></fieldset>
     </section>
     <section id="game" hidden aria-label="Poker table">
+      <p id="active-variant" class="summary"></p>
       <div class="match-bar">
         <strong id="hand"></strong><span id="blinds"></span><span id="progress"></span>
         <span>Authentic</span>
@@ -191,6 +197,7 @@
     <p id="statistics-notice" role="status"></p>
     <div class="statistics-filters">
       <label>Local records for <select id="statistics-identity"></select></label>
+      <label>Variant <select id="statistics-variant"><option value="">All games</option><option value="holdem">Texas Hold’em</option><option value="omaha">Omaha</option></select></label>
       <label>Opponent <select id="statistics-opponent"></select></label>
     </div>
     <div id="statistics-content" hidden>

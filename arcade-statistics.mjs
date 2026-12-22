@@ -1,3 +1,5 @@
+import { defaultVariant, variants } from './variants.mjs'
+
 export const rankingMinimum = 5
 const uuid = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i
 const safeInteger = (value, min, max) => Number.isSafeInteger(value) && value >= min && value <= max
@@ -9,9 +11,15 @@ const chronological = (a, b) => (a.at ?? Infinity) - (b.at ?? Infinity) || a.id.
 const byRecent = (a, b) => (b.at ?? -1) - (a.at ?? -1) || b.id.localeCompare(a.id)
 
 function receipt(raw, abandoned) {
-  if (!raw || raw.version !== 1 || typeof raw.matchId !== 'string' || !raw.matchId.trim() ||
+  if (!raw || ![1, 2].includes(raw.version) || typeof raw.matchId !== 'string' || !raw.matchId.trim() ||
       raw.matchId.length > 200 || !(raw.humanId === null || (typeof raw.humanId === 'string' && uuid.test(raw.humanId))) ||
       typeof raw.opponentId !== 'string' || !uuid.test(raw.opponentId)) return null
+  // Format 1 predates Omaha. Format 2 always identifies the variant and its rules.
+  const variant = raw.variant ?? (raw.version === 1 && (raw.rulesVersion == null || raw.rulesVersion === 1)
+    ? defaultVariant : null)
+  if ((variant !== null && (!Object.hasOwn(variants, variant) || variants[variant].rulesVersion !== raw.version ||
+      (raw.rulesVersion != null && raw.rulesVersion !== variants[variant].rulesVersion))) ||
+      (raw.version === 2 && (variant !== 'omaha' || raw.rulesVersion !== 2))) return null
   const at = abandoned ? raw.abandonedAt : raw.completedAt
   const hands = raw.completedHands
   const blinds = abandoned ? null : raw.finalBlindLevel
@@ -22,9 +30,9 @@ function receipt(raw, abandoned) {
   if (abandoned ? raw.winner != null : ![0, 1].includes(raw.winner)) return null
   if (!abandoned && (!optional(raw.startingStacks, stacks) ||
       !optional(raw.finalStacks, value => stacks(value) && value[raw.winner] === 80000))) return null
-  const start = raw.startingStacks?.[0] ?? (raw.rulesVersion === 1 ? 40000 : null)
+  const start = raw.startingStacks?.[0] ?? ([1, 2].includes(raw.rulesVersion) ? 40000 : null)
   return {
-    id: raw.matchId, humanId: raw.humanId, opponentId: raw.opponentId,
+    id: raw.matchId, humanId: raw.humanId, opponentId: raw.opponentId, variant,
     outcome: abandoned ? 'Abandoned' : raw.winner === 0 ? 'Win' : 'Loss',
     at: at ?? null, hands: hands ?? null, blinds: blinds ?? null,
     duration: at != null && raw.startedAt != null ? at - raw.startedAt : null,
@@ -86,7 +94,7 @@ function rank(values, compare) {
 
 // The store supplies keys as well as values so misplaced receipts can be
 // reported without treating the payload's claimed ID as authoritative.
-export function deriveStatistics({ completed = [], abandoned = [] } = {}) {
+export function deriveStatistics({ completed = [], abandoned = [] } = {}, variant) {
   const unique = new Map()
   const conflicts = new Set()
   let invalid = 0
@@ -106,7 +114,7 @@ export function deriveStatistics({ completed = [], abandoned = [] } = {}) {
   }
   for (const key of conflicts) unique.delete(key)
   const groups = new Map()
-  for (const row of [...unique.values()].sort(chronological)) {
+  for (const row of [...unique.values()].filter(row => !variant || row.variant === variant).sort(chronological)) {
     if (!groups.has(row.humanId)) groups.set(row.humanId, {
       overall: empty(), opponents: new Map(), history: [], outcomes: []
     })
@@ -132,7 +140,13 @@ export function deriveStatistics({ completed = [], abandoned = [] } = {}) {
       highest: rank(eligible, compareRate), lowest: rank(eligible, (a, b) => compareRate(b, a))
     }
   }
-  return { forIdentity, invalid: invalid + conflicts.size, duplicates }
+  const filtered = new Map()
+  return { forIdentity, invalid: invalid + conflicts.size, duplicates,
+    forVariant(id) {
+      if (!Object.hasOwn(variants, id) || id === variant) return this
+      if (!filtered.has(id)) filtered.set(id, deriveStatistics({ completed, abandoned }, id))
+      return filtered.get(id)
+    } }
 }
 
 export function historyContext(personal, opponentId, { rematch = false, resultId = null } = {}) {

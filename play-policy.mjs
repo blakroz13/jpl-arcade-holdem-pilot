@@ -35,8 +35,9 @@ function choose(view, profile, random, adaptation) {
   const s = assessSituation(view)
   const { actions } = s.legal
   const p = profile
-  const signature = action => p.signatureHands.find(hand => hand.action === action &&
-    hand.holding === s.holding && s.preflop)?.weight ?? 0
+  const signature = action => (p.signatureHands.find(hand => hand.action === action && s.preflop &&
+    (s.signatureHoldings ? s.startingStrength >= .43 && s.signatureHoldings.includes(hand.holding)
+      : hand.holding === s.holding))?.weight ?? 0) * (s.signatureHoldings ? .4 : 1)
   const raisingPreference = signature('raise')
   const draw = (s.flushDraw ? .23 * p.flushChasing : 0) +
     s.straightDraw * .125 * p.straightChasing
@@ -52,8 +53,25 @@ function choose(view, profile, random, adaptation) {
   const price = .40 + (s.potOdds - .2) * (.65 + p.potOddsAwareness * 1.2) +
     s.callRisk * (.22 + p.stackAwareness * .30) * (1 - p.riskTolerance * .83) +
     s.pressure * .035 * p.skill
+  // Target affordable defence with credible holdings. Older saved profiles default to zero.
+  const defence = s.call && s.call < view.stacks[view.seat] && p.wagerDefence *
+    clamp((.45 - s.potOdds) / .25) * clamp((.5 - s.callRisk) / .43) *
+    clamp((s.relativeStrength + draw + .13 * (Number(s.aceHigh) + Number(s.topPair)) - .16) / .34) *
+    (.24 + Math.max(0, adaptation.call))
+  // A minimum increment can still be expensive after a large previous wager.
+  const minSize = s.wager === 'minimum-bet' ? 1 : s.wager === 'minimum-raise' ? .88 : 0
+  const modest = s.wager === 'bet' ? .25 * clamp((.30 - s.potOdds) / .12) :
+    s.wager === 'raise' ? .16 * clamp((.27 - s.potOdds) / .12) : 0
+  const stackPrice = s.call / Math.max(1, Math.min(s.effectiveStack, view.stacks[view.seat]))
+  const affordable = clamp((.43 - s.potOdds) / .23) * clamp((.46 - stackPrice) / .29)
+  const drawPotential = Math.max(draw, s.flushDraw ? .25 : s.straightDraw ? .16 + .03 * s.straightDraw : 0)
+  const credible = clamp((s.relativeStrength + drawPotential + .09 * (Number(s.aceHigh) + Number(s.topPair)) -
+    (s.preflop ? .31 : .18)) / (s.preflop ? .21 : .22))
+  const minimumDefence = p.minimumDefence * minSize * affordable * credible
+  const affordableDefence = minimumDefence + p.minimumDefence * modest * affordable * credible
   const variation = .045 + .36 * (1 - p.consistency)
-  const willingness = continuation - price + (random() - .5) * variation
+  const willingness = continuation + defence + affordableDefence * (.72 + Math.max(0, adaptation.call)) -
+    price + (random() - .5) * variation
   if (actions.includes('fold') && willingness < 0) return { type: 'fold' }
 
   const strength = s.relativeStrength + selection * .55 + strategicRead
@@ -62,7 +80,8 @@ function choose(view, profile, random, adaptation) {
     s.callRisk * .39 + p.skill * (s.overcards ? .12 : 0))
   const bluff = p.bluffing * plausibility * (1 - value)
   const aggression = clamp(.07 + p.aggression * (.48 * value + .58 * bluff + draw * .7) +
-    value * .24 + position * .55 + raisingPreference * .46 + adaptation.bluff, 0, .94)
+    value * .24 + position * .55 + raisingPreference * .46 + adaptation.bluff +
+    minimumDefence * Math.max(0, p.aggression - .5) * .36, 0, .94)
   // Consistency reduces movement around the value-aggression threshold.
   const aggressionRoll = .5 + (random() - .5) * (1 - p.consistency * .58)
   if (s.range && aggressionRoll < aggression) {

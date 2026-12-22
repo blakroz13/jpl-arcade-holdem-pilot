@@ -5,7 +5,7 @@ export const profileDefaults = Object.freeze({
   handSelection: .55, aggression: .5, bluffing: .3, calling: .5, folding: .5,
   straightChasing: .45, flushChasing: .45, riskTolerance: .5, positionAwareness: .55,
   potOddsAwareness: .55, betSizing: .5, stackAwareness: .55, skill: .55,
-  consistency: .55, adaptability: .35, aceHighCalling: 0, topPairCalling: 0
+  consistency: .55, adaptability: .35, aceHighCalling: 0, topPairCalling: 0, wagerDefence: 0, minimumDefence: 0
 })
 
 export function validateProfile(input) {
@@ -41,9 +41,9 @@ export function validateProfile(input) {
 }
 
 export const profiles = Object.freeze([
-  { id: 'loose-caller', label: 'Loose Caller', handSelection: .12, aggression: .67, bluffing: .9, calling: .93, folding: .16, riskTolerance: .75 },
-  { id: 'draw-chaser', label: 'Draw Chaser', calling: .79, folding: .33, straightChasing: .97, flushChasing: .98, riskTolerance: .66, potOddsAwareness: .24 },
-  { id: 'ace-pair-caller', label: 'Ace & Pair Caller', calling: .56, aceHighCalling: .94, topPairCalling: .92 },
+  { id: 'loose-caller', label: 'Loose Caller', handSelection: .12, aggression: .67, bluffing: .9, calling: .93, folding: .16, riskTolerance: .75, wagerDefence: .9 },
+  { id: 'draw-chaser', label: 'Draw Chaser', calling: .79, folding: .33, straightChasing: .97, flushChasing: .98, riskTolerance: .66, potOddsAwareness: .24, wagerDefence: .76 },
+  { id: 'ace-pair-caller', label: 'Ace & Pair Caller', calling: .56, aceHighCalling: .94, topPairCalling: .92, wagerDefence: .87 },
   { id: 'disciplined', label: 'Disciplined', handSelection: .72, aggression: .48, bluffing: .06, calling: .44, folding: .70, straightChasing: .3, flushChasing: .32, riskTolerance: .38, skill: .75, consistency: .79 },
   { id: 'selective', label: 'Selective Bluffer', handSelection: .63, aggression: .59, bluffing: .42, calling: .5, folding: .52, skill: .73 },
   { id: 'calculated', label: 'Calculated', handSelection: .7, aggression: .61, calling: .66, folding: .41, positionAwareness: .98, potOddsAwareness: .98, betSizing: .42, stackAwareness: .95, skill: .88, riskTolerance: .51 },

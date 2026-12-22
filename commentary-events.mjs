@@ -1,5 +1,5 @@
 import { standardDeck } from './deck.mjs'
-import { evaluateShowdown, inspectHand } from './evaluator.mjs'
+import { evaluateShowdown, inspectHand, inspectOmaha } from './evaluator.mjs'
 
 const ranks = 'A23456789TJQKA'
 const actions = new Set(['check', 'call', 'bet', 'raise', 'all-in', 'fold'])
@@ -92,14 +92,18 @@ export function createPublicCommentaryFeed(saved = {}) {
         if (view.result.winners.length === 2) emit('split')
         else {
           const winner = view.result.winners[0]
-          const winning = inspectHand([...view.tabled.find(item => item.seat === winner).cards, ...view.board])
+          const cards = view.tabled.find(item => item.seat === winner).cards
+          const winning = view.variant === 'omaha' ? inspectOmaha(cards, view.board) : inspectHand([...cards, ...view.board])
           emit(winner === 0 ? 'human-win' : 'opponent-win')
           if (winning.rank >= 5) emit('strong', { hand: winning.description })
           if (winning.rank === 1) emit('weak', { hand: winning.description })
           const reveal = view.events.findIndex(event => event.type === 'table')
           const river = view.events.findIndex(event => event.type === 'board' && event.street === 'river')
-          if (isRiverBadBeat(view.tabled, view.board, winner, reveal >= 0 && reveal < river)) emit('bad-beat')
+          if (view.variant !== 'omaha' &&
+              isRiverBadBeat(view.tabled, view.board, winner, reveal >= 0 && reveal < river)) emit('bad-beat')
         }
+      }
+      if (view.variant !== 'omaha' && view.result.reason === 'showdown' && view.tabled.length === 2 && view.board.length === 5) {
         const opponent = view.tabled.find(item => item.seat === 1).cards
         const holding = opponent.map(card => card[0]).sort().join('')
         if (holding === '5T') emit('ten-five')

@@ -39,7 +39,7 @@ export function createSaveController({ scope, open = openArcadeStorage, now = Da
       if (!saved) throw new Error('No saved Arcade match is available.')
       const restored = validateCheckpoint(saved)
       record = {
-        id: saved.id, version: saved.version, rulesVersion: saved.rulesVersion, blindVersion: saved.blindVersion,
+        id: saved.id, version: saved.version, rulesVersion: saved.rulesVersion, variant: restored.identity.variant, blindVersion: saved.blindVersion,
         humanId: saved.humanId, opponentId: saved.opponentId, difficulty: saved.difficulty,
         profile: saved.profile, profileVersion: saved.profileVersion
       }

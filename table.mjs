@@ -7,6 +7,7 @@ import { snapshotMatch } from './player-roster.mjs'
 import { initialiseCommentaryPanel } from './commentary-panel.mjs'
 import { presentation } from './presentation.mjs'
 import { createMatch } from './match.mjs'
+import { variantFor } from './variants.mjs'
 import { createSaveController } from './save-controller.mjs'
 import { preferenceVersion, validateCheckpoint } from './checkpoint.mjs'
 import { historyContext } from './arcade-statistics.mjs'
@@ -67,7 +68,7 @@ const records = local ? createRecordFeed({
 function updatePickerRecords() {
   if (!local) return
   const { human, opponent } = selection.read()
-  const personal = records.model?.forIdentity(human)
+  const personal = records.model?.forVariant(find('poker-variant').value).forIdentity(human)
   selection.updateRecords(personal ? id => recordLabel(personal.opponents.get(id)) : null)
   find('opponent-statistics').disabled = !opponent
 }
@@ -79,7 +80,7 @@ function updateResultRecords() {
   const milestone = find('result-milestone')
   summary.hidden = false
   const id = local.active?.id
-  const personal = records.model?.forIdentity(activeMatch.human.id)
+  const personal = records.model?.forVariant(activeMatch.variant).forIdentity(activeMatch.human.id)
   const receipt = personal?.outcomes.find(row => row.id === id)
   net.hidden = !receipt
   if (!id || !local.active.terminal || !receipt) {
@@ -174,8 +175,8 @@ function describeFold({ winners, pot }) {
   return winners[0] === 0 ? `Computer folds. You win ${fmt(pot)}.` : `You fold. Computer wins ${fmt(pot)}.`
 }
 
-function commentaryView({ phase, blinds, completedHands, result, events, tabled, board, stacks }) {
-  return { phase, blinds, completedHands, result, events, tabled, board, stacks }
+function commentaryView({ phase, blinds, completedHands, result, events, tabled, board, stacks, variant }) {
+  return { phase, blinds, completedHands, result, events, tabled, board, stacks, variant }
 }
 
 function render(view, { revision: nextRevision, locked, message, duration }) {
@@ -214,7 +215,7 @@ function render(view, { revision: nextRevision, locked, message, duration }) {
   const winningCards = seat => showdown?.hands.find(hand => hand.seat === seat)?.cards ?? []
   drawCards('cards0', view.holeCards, winningCards(0))
   const visible = view.tabled.find(hand => hand.seat === 1)
-  drawCards('cards1', visible?.cards ?? ['back', 'back'], winningCards(1))
+  drawCards('cards1', visible?.cards ?? Array(variantFor(view.variant).holeCount).fill('back'), winningCards(1))
   drawCards('board', view.board, showdown?.hands.flatMap(hand => hand.cards) ?? [], 5)
   find('pot').textContent = fmt(view.pot)
   if (view.result && !prior?.result && !reduced.matches) {
@@ -282,7 +283,7 @@ function render(view, { revision: nextRevision, locked, message, duration }) {
 
 const session = createSession({
   render, nextDelay: config.nextHandMs, motion: () => !reduced.matches,
-  makeMatch: saved => createMatch({ saved }),
+  makeMatch: saved => createMatch({ saved, variant: activeMatch.variant }),
   makePolicy: saved => createOpponent(activeMatch.profile, undefined, saved),
   deferOpponent: pending => lore?.defer(pending),
   prepare: view => {
@@ -301,7 +302,7 @@ const session = createSession({
   onSaveError: storageError
 })
 export async function startLocalMatch(opponent, human, proposed) {
-  const identity = snapshotMatch(opponent, human, proposed)
+  const identity = snapshotMatch(opponent, human, proposed, find('poker-variant').value)
   if (local) {
     await loaded
     if (!storageReady || session.saving || changingStorage || startingMatch) return
@@ -315,16 +316,17 @@ export async function startLocalMatch(opponent, human, proposed) {
   await restart()
 }
 function showIdentity() {
+  find('active-variant').textContent = variantFor(activeMatch.variant).name
   find('opponent-name').textContent = `Opponent · ${activeMatch.opponent.name}`
   find('human-name').textContent = `You · ${activeMatch.human.name}`
   paintAvatar(find('opponent-avatar'), activeMatch.opponent)
   paintAvatar(find('human-avatar'), activeMatch.human)
 }
 async function restart(rematch = false) {
-  if (rematch) snapshotMatch(activeMatch.opponent.id, activeMatch.human.id)
   if (local && (!storageReady || session.saving || changingStorage || startingMatch)) return
   startingMatch = true
   try {
+    if (rematch) activeMatch = snapshotMatch(activeMatch.opponent.id, activeMatch.human.id, undefined, activeMatch.variant)
     const currentRecords = await records?.refresh()
     local?.start(activeMatch)
     milestoneFor = null
@@ -332,7 +334,7 @@ async function restart(rematch = false) {
     celebrations.reset()
     cueFeed.reset()
     lore?.reset(activeMatch)
-    const personal = currentRecords?.forIdentity(activeMatch.human.id)
+    const personal = currentRecords?.forVariant(activeMatch.variant).forIdentity(activeMatch.human.id)
     const historical = personal && !currentRecords.invalid
       ? historyContext(personal, activeMatch.opponent.id, { rematch }) : []
     commentary.start(activeMatch, rematch, undefined, undefined, historical)
@@ -346,7 +348,7 @@ async function restart(rematch = false) {
 const preferenceControls = {
   mode: 'commentary-mode', frequency: 'commentary-frequency', mute: 'commentary-mute',
   filter: 'commentary-filter', idle: 'commentary-idle', lore: 'lore-enabled', extended: 'lore-extended',
-  chipSounds: 'chip-sounds', soundMuted: 'sound-muted', soundVolume: 'sound-volume'
+  chipSounds: 'chip-sounds', soundMuted: 'sound-muted', soundVolume: 'sound-volume', variant: 'poker-variant'
 }
 let storageReady = false
 let changingStorage = false
@@ -365,7 +367,7 @@ function showSaved() {
   try {
     const { identity, view } = validateCheckpoint(record)
     find('saved-heading').textContent = record.terminal ? 'Saved result' : 'Unfinished match'
-    find('saved-summary').textContent = `${identity.human.name} ${fmt(view.stacks[0])} · ${identity.opponent.name} ${fmt(view.stacks[1])} · Level ${view.blinds.level} · ${view.completedHands} completed hands · Saved ${new Date(record.savedAt).toLocaleString('en-AU')}`
+    find('saved-summary').textContent = `${variantFor(identity.variant).short} · ${identity.human.name} ${fmt(view.stacks[0])} · ${identity.opponent.name} ${fmt(view.stacks[1])} · Level ${view.blinds.level} · ${view.completedHands} completed hands · Saved ${new Date(record.savedAt).toLocaleString('en-AU')}`
     find('resume-match').textContent = record.terminal ? 'View result' : 'Resume match'
   } catch (error) {
     invalidSave = true
@@ -380,12 +382,12 @@ function showSaved() {
 function applyPreferences() {
   const value = local.preferences
   selection.restore(value)
-  updatePickerRecords()
   for (const [key, id] of Object.entries(preferenceControls)) {
     const control = find(id)
     if (control.type === 'checkbox') control.checked = value[key]
     else control.value = value[key]
   }
+  updatePickerRecords()
   updateAudio()
 }
 
@@ -449,7 +451,7 @@ if (local) {
     if (opponent) openStats(human, opponent)
   })
   find('result-statistics').addEventListener('click', () => openStats(activeMatch.human.id))
-  for (const id of ['human-player', 'opponent-options']) find(id).addEventListener('change', updatePickerRecords)
+  for (const id of ['human-player', 'opponent-options', 'poker-variant']) find(id).addEventListener('change', updatePickerRecords)
   find('random-opponent').addEventListener('click', updatePickerRecords)
   updatePickerRecords()
   window.addEventListener('focus', () => { if (storageReady) void records.refresh() })
@@ -537,9 +539,19 @@ sizing.addEventListener('submit', event => {
   session.submit(revision, { type: current.legal.actions.includes('raise') ? 'raise' : 'bet', to: amount.valueAsNumber })
 })
 
-void loaded.then(() => {
+void loaded.then(initialised => {
+  if (local && !initialised) return
   const splash = find('arcade-startup')
   if (!splash) return
   splash.dataset.ready = 'true'
   splash.dispatchEvent(new Event('arcade-ready'))
+  // The ready table owns the fallback if branding never releases the gate.
+  setTimeout(() => {
+    if (!splash.isConnected) return
+    const game = document.querySelector('main')
+    splash.remove()
+    game.hidden = false
+    game.inert = false
+    if (!document.hidden) game.focus({ preventScroll: true })
+  }, Math.max(250, 2300 - performance.now()))
 })

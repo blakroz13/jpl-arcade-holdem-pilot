@@ -1,6 +1,7 @@
 import { blindsFor, blindVersion } from './blinds.mjs'
 import { copyDeck, randomIndex, shuffleDeck } from './deck.mjs'
 import { evaluateShowdown } from './evaluator.mjs'
+import { defaultVariant, variantFor } from './variants.mjs'
 
 const streets = ['preflop', 'flop', 'turn', 'river']
 const other = seat => 1 - seat
@@ -141,9 +142,9 @@ function play(state, seat, action, evaluate) {
   advance(state, evaluate)
 }
 
-function seatView(state, seat, showTabled) {
+function seatView(state, seat, showTabled, variant) {
   return structuredClone({
-    phase: state.phase, completedHands: state.completedHands, blindVersion,
+    phase: state.phase, completedHands: state.completedHands, blindVersion, variant: variant.id,
     winner: state.winner === -1 ? null : state.winner, seat, button: state.button,
     actor: state.actor, street: state.deck ? streets[state.street] : null,
     blinds: state.blinds, stacks: state.stacks, pot: total(state.committed),
@@ -164,14 +165,14 @@ function freshState() {
   }
 }
 
-function beginHand(next, deck, button, evaluate) {
+function beginHand(next, deck, button, evaluate, holeCount) {
   const bigSeat = other(button)
   const blinds = blindsFor(next.completedHands)
   const holeCards = []
-  holeCards[bigSeat] = [deck[0], deck[2]]
-  holeCards[button] = [deck[1], deck[3]]
+  holeCards[bigSeat] = Array.from({ length: holeCount }, (_, index) => deck[index * 2])
+  holeCards[button] = Array.from({ length: holeCount }, (_, index) => deck[index * 2 + 1])
   Object.assign(next, {
-    phase: 'betting', button, blinds, actor: button, deck, deckIndex: 4, holeCards,
+    phase: 'betting', button, blinds, actor: button, deck, deckIndex: holeCount * 2, holeCards,
     openingStacks: next.stacks.slice(),
     board: [], street: 0, actedAt: [null, null], wager: blinds.big, fullRaise: blinds.big,
     result: null, events: [], tabled: [], aggressor: null
@@ -184,8 +185,8 @@ function beginHand(next, deck, button, evaluate) {
   advance(next, evaluate)
 }
 
-function restoreState(saved, evaluate) {
-  if (saved?.version !== rulesVersion || saved.blindVersion !== blindVersion) {
+function restoreState(saved, evaluate, variant) {
+  if (saved.version !== variant.rulesVersion || saved.blindVersion !== blindVersion) {
     throw new RangeError('This match uses an unsupported poker rules or blind version.')
   }
   const state = saved.state
@@ -199,7 +200,7 @@ function restoreState(saved, evaluate) {
     const replay = freshState()
     replay.completedHands = state.completedHands - Number(Boolean(state.result))
     replay.stacks = state.openingStacks.slice()
-    beginHand(replay, copyDeck(state.deck), state.button, evaluate)
+    beginHand(replay, copyDeck(state.deck), state.button, evaluate, variant.holeCount)
     for (const event of state.events) {
       if (!['check', 'call', 'fold', 'all-in', 'bet', 'raise'].includes(event.type)) continue
       play(replay, event.seat, { type: event.type, to: ['bet', 'raise'].includes(event.type) ? event.to : undefined }, evaluate)
@@ -214,8 +215,11 @@ function restoreState(saved, evaluate) {
   }
 }
 
-export function createMatch({ deckRandom, deckForHand, evaluate = evaluateShowdown, saved } = {}) {
-  let state = saved ? restoreState(saved, evaluate) : freshState()
+export function createMatch({ deckRandom, deckForHand, evaluate, saved, variant: requested } = {}) {
+  const variant = saved ? variantFor(saved.variant, saved.version) : variantFor(requested ?? defaultVariant)
+  if (requested !== undefined && requested !== variant.id) throw new RangeError('Saved match variant does not match.')
+  const decideShowdown = evaluate ?? ((hole, board) => evaluateShowdown(hole, board, variant.id))
+  let state = saved ? restoreState(saved, decideShowdown, variant) : freshState()
 
   // Commit a transition only after validation, evaluation and chip checks succeed.
   function transition(update) {
@@ -234,14 +238,14 @@ export function createMatch({ deckRandom, deckForHand, evaluate = evaluateShowdo
       transition(next => {
         const deck = deckForHand ? copyDeck(deckForHand(next.completedHands)) : shuffleDeck(deckRandom)
         const button = next.button === null ? randomIndex(2, deckRandom) : other(next.button)
-        beginHand(next, deck, button, evaluate)
+        beginHand(next, deck, button, decideShowdown, variant.holeCount)
       })
     },
     act(seat, action) {
-      transition(next => play(next, seat, action, evaluate))
+      transition(next => play(next, seat, action, decideShowdown))
     },
-    humanView() { return seatView(state, 0, true) },
-    opponentView() { return seatView(state, 1, false) },
-    checkpoint() { return { version: rulesVersion, blindVersion, state: structuredClone(state) } }
+    humanView() { return seatView(state, 0, true, variant) },
+    opponentView() { return seatView(state, 1, false, variant) },
+    checkpoint() { return { version: variant.rulesVersion, variant: variant.id, blindVersion, state: structuredClone(state) } }
   })
 }

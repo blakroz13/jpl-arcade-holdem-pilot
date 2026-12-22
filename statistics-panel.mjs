@@ -1,6 +1,7 @@
 import { deriveStatistics, rankingMinimum } from './arcade-statistics.mjs'
 import { paintAvatar } from './opponent-picker.mjs'
 import { opponents, roster } from './player-roster.mjs'
+import { variantFor } from './variants.mjs'
 
 const number = new Intl.NumberFormat('en-AU', { maximumFractionDigits: 1 })
 const dates = new Intl.DateTimeFormat('en-AU', { dateStyle: 'medium', timeStyle: 'short' })
@@ -57,6 +58,7 @@ export function createStatisticsPanel() {
   const dialog = find('statistics-dialog')
   const identity = find('statistics-identity')
   const opponent = find('statistics-opponent')
+  const variant = find('statistics-variant')
   const sort = find('statistics-sort')
   const filter = find('history-filter')
   const previous = find('history-previous')
@@ -78,7 +80,7 @@ export function createStatisticsPanel() {
     const content = find('statistics-content')
     content.hidden = !data || unavailable
     if (content.hidden) return
-    const personal = data.forIdentity(identity.value)
+    const personal = data.forVariant(variant.value).forIdentity(identity.value)
     const metric = personal.overall
     find('statistics-overall').replaceChildren(facts([
       ['Completed', fmt(metric.completed)], ['Won', fmt(metric.wins)], ['Lost', fmt(metric.losses)],
@@ -135,6 +137,7 @@ export function createStatisticsPanel() {
       const entry = element('li', undefined, 'history-entry')
       entry.append(
         element('strong', `${row.outcome} · ${nameOf(row.humanId)} vs ${nameOf(row.opponentId)}`),
+        element('span', row.variant ? variantFor(row.variant).short : 'Variant unavailable'),
         element('span', when(row.at)),
         element('span', `${fmt(row.hands)} hands · ${row.blinds == null ? 'Final blind unavailable' : 'Level ' + row.blinds} · ${row.duration == null ? 'Duration unavailable' : fmt(row.duration / 60000) + ' min'}`)
       )
@@ -145,7 +148,7 @@ export function createStatisticsPanel() {
     previous.disabled = page === 0
     next.disabled = page >= pages - 1
   }
-  for (const field of [identity, opponent, sort, filter]) field.addEventListener('change', () => { page = 0; render() })
+  for (const field of [identity, opponent, variant, sort, filter]) field.addEventListener('change', () => { page = 0; render() })
   previous.addEventListener('click', () => { if (page > 0) page -= 1; render() })
   next.addEventListener('click', () => { page += 1; render() })
   find('statistics-close').addEventListener('click', () => dialog.close())
